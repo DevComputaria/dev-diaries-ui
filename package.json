@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync-feeds": "node scripts/sync-feeds.js",
+    "predev": "npm run sync-feeds",
+    "prebuild": "npm run sync-feeds"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.4",
@@ -18,6 +21,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.4.1",
+    "saxes": "^6.0.0",
     "tailwindcss": "^4.1.4",
     "vite": "^6.3.1"
   }
