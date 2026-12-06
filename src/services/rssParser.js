@@ -1,49 +1,3 @@
-import yaml from "js-yaml";
-import feedsConfigRaw from "../../config/feeds.yaml?raw";
-
-const PROXIES = [
-  {
-    name: "allorigins",
-    createUrl: (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`
-  },
-  {
-    name: "codetabs",
-    createUrl: (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
-  }
-];
-
-function parseConfig() {
-  const parsed = yaml.load(feedsConfigRaw);
-
-  if (!parsed || !Array.isArray(parsed.feeds) || parsed.feeds.length === 0) {
-    throw new Error("Nenhum feed configurado em config/feeds.yaml.");
-  }
-
-  return parsed.feeds;
-}
-
-async function fetchFeedXml(url) {
-  let lastError = null;
-
-  for (const proxy of PROXIES) {
-    try {
-      const response = await fetch(proxy.createUrl(url));
-
-      if (!response.ok) {
-        throw new Error(`Proxy ${proxy.name} respondeu com status ${response.status}.`);
-      }
-
-      return await response.text();
-    } catch (error) {
-      lastError = error;
-    }
-  }
-
-  throw new Error(
-    `Não foi possível acessar o feed remoto. Último erro: ${lastError instanceof Error ? lastError.message : "falha desconhecida"}`
-  );
-}
-
 function textContent(node, selector) {
   return node.querySelector(selector)?.textContent?.trim() ?? "";
 }
@@ -200,20 +154,15 @@ function parseFeedEntries(xmlText, repoName) {
 }
 
 export async function loadConfiguredFeeds() {
-  const configuredFeeds = parseConfig();
+  const response = await fetch(`${import.meta.env.BASE_URL}feeds.json`, { cache: "no-cache" });
 
-  const results = await Promise.all(
-    configuredFeeds.map(async (feed) => {
-      if (!feed?.name || !feed?.url) {
-        throw new Error("Cada feed precisa ter name e url em config/feeds.yaml.");
-      }
+  if (!response.ok) {
+    throw new Error(`Não foi possível carregar os feeds publicados (HTTP ${response.status}).`);
+  }
 
-      const xmlText = await fetchFeedXml(feed.url);
-      return parseFeedEntries(xmlText, feed.name);
-    })
-  );
+  const feeds = await response.json();
 
-  return results
-    .flat()
+  return feeds
+    .flatMap(({ xml, name }) => parseFeedEntries(xml, name))
     .sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
 }

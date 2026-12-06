@@ -4,19 +4,19 @@
 
 Um **engineering social feed** em estilo Tumblr para commits do GitHub, totalmente estático e pronto para GitHub Pages.
 
-O projeto consome feeds Atom diretamente no navegador, transforma cada entrada em um post e abre o conteúdo completo dentro da própria UI — incluindo **Markdown renderizado** com headings, listas, blockquotes e code blocks.
+O projeto carrega no navegador uma cópia dos feeds Atom publicada junto com o site, transforma cada entrada em um post e abre o conteúdo completo dentro da própria UI — incluindo **Markdown renderizado** com headings, listas, blockquotes e code blocks.
 
 ## ✨ Funcionalidades atuais
 
 - ⚛️ **React + Vite** para uma SPA rápida e leve
 - 🎨 **Tailwind CSS** com visual dark / Tumblr técnico
-- 🌍 **Sem backend**: tudo roda no frontend
-- 📡 **Consumo de Atom feed no browser** com fallback de proxy CORS
+- 🌍 **Sem backend**: o site e a cópia dos feeds são arquivos estáticos
+- 📡 **Feeds Atom servidos pelo próprio GitHub Pages**
 - 🧠 **Parser próprio** para limpar o payload do GitHub Atom
 - 📝 **Renderização Markdown** com `react-markdown` + `remark-gfm`
 - 🔎 **Página interna de detalhe** para cada post/commit
 - 🧭 **Navegação por hash** (`#/post/...`) compatível com GitHub Pages
-- 🔁 **Auto-refresh** do feed a cada 5 minutos
+- 🔁 **Consulta automática** da cópia publicada a cada 5 minutos
 - 🚀 **Deploy automático** no GitHub Pages via GitHub Actions
 
 ## 🛰️ Arquitetura atual
@@ -24,15 +24,15 @@ O projeto consome feeds Atom diretamente no navegador, transforma cada entrada e
 ```text
 GitHub commits.atom
   ↓
-proxy CORS (fallback)
+sincronização no build → dist/feeds.json
+  ↓
+fetch no navegador (mesma origem)
   ↓
 DOMParser + limpeza do conteúdo
   ↓
 extração de title / body / issueLink / markdown
   ↓
 timeline React + página interna do post
-  ↓
-dist/
 ```
 
 ## 🖼️ Fluxo da interface
@@ -81,6 +81,8 @@ feed-rss-commit/
 │       └── deploy-pages.yml
 ├── config/
 │   └── feeds.yaml
+├── scripts/
+│   └── sync-feeds.js
 ├── src/
 │   ├── components/
 │   │   ├── CommitCard.jsx
@@ -157,20 +159,22 @@ Este projeto usa **GitHub Actions** para publicar a pasta `dist/`.
 O workflow irá:
 
 1. instalar dependências
-2. gerar a build com Vite
-3. publicar `dist/` no GitHub Pages
+2. baixar e validar os feeds Atom de `config/feeds.yaml`
+3. gerar a build com Vite e publicar `dist/` no GitHub Pages
+
+O workflow roda em pushes para `main`, aproximadamente uma vez por hora e sob demanda em **Actions → Deploy to GitHub Pages → Run workflow**. Se um feed falhar durante a sincronização, a publicação anterior continua disponível. O botão **Atualizar** consulta a última cópia publicada.
 
 ## 📌 Observações importantes
 
 - A build usa `base: "./"` para funcionar em subdiretórios do GitHub Pages sem depender do nome do repositório.
 - A navegação interna usa hash routing para evitar problemas de refresh em hospedagem estática.
-- O consumo do feed depende de proxies CORS públicos, com fallback para mais de uma opção.
 - O GitHub Atom pode mudar o formato do conteúdo; por isso o parser foi feito para ser tolerante a variações comuns.
 
 ## 🔧 Scripts disponíveis
 
-- `npm run dev` — servidor local com Vite
-- `npm run build` — build de produção
+- `npm run sync-feeds` — baixa e valida os feeds em `public/feeds.json`
+- `npm run dev` — sincroniza os feeds e inicia o servidor local com Vite
+- `npm run build` — sincroniza os feeds e gera a build de produção
 - `npm run preview` — pré-visualização da build gerada
 
 ## 🌌 Próximos upgrades possíveis
